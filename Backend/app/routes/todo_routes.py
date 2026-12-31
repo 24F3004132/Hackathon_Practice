@@ -4,6 +4,7 @@ from app.schemas.todo_schema import Todo, TodoCreate
 from app.services.todo_service import (
     complete_todo,
     create_todo,
+    delete_todo,
     get_completed_todos,
     get_todos,
 )
@@ -32,3 +33,9 @@ def mark_todo_complete(todo_id: int) -> Todo:
     if todo is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Todo not found")
     return todo
+
+
+@router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_todo(todo_id: int) -> None:
+    if not delete_todo(todo_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Todo not found")

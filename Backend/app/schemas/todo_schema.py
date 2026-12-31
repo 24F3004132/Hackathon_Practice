@@ -11,5 +11,6 @@ class TodoCreate(BaseModel):
 
 class Todo(TodoCreate):
     id: int
+    created_at: datetime
     completed: bool = False
     completed_at: datetime | None = None

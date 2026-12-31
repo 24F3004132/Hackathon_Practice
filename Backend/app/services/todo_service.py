@@ -9,7 +9,11 @@ _next_id = 1
 def create_todo(todo_data: TodoCreate) -> Todo:
     global _next_id
 
-    todo = Todo(id=_next_id, **todo_data.model_dump())
+    todo = Todo(
+        id=_next_id,
+        created_at=datetime.now(timezone.utc),
+        **todo_data.model_dump(),
+    )
     _todos.append(todo)
     _next_id += 1
     return todo
@@ -32,3 +36,11 @@ def complete_todo(todo_id: int) -> Todo | None:
                 )
             return _todos[index]
     return None
+
+
+def delete_todo(todo_id: int) -> bool:
+    for index, todo in enumerate(_todos):
+        if todo.id == todo_id:
+            _todos.pop(index)
+            return True
+    return False
