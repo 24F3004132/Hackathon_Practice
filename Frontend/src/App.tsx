@@ -46,9 +46,12 @@ function formatDateTime(value: string) {
 export default function App() {
   const [todos, setTodos] = useState<Todo[]>([])
   const [form, setForm] = useState<TodoForm>(emptyForm)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editForm, setEditForm] = useState<TodoForm>(emptyForm)
   const [filter, setFilter] = useState<FilterOption>('all')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [savingId, setSavingId] = useState<number | null>(null)
   const [completingId, setCompletingId] = useState<number | null>(null)
   const [closingId, setClosingId] = useState<number | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -121,7 +124,50 @@ export default function App() {
     }
   }
 
+  function startEditing(todo: Todo) {
+    if (todo.completed) return
+
+    setEditingId(todo.id)
+    setEditForm({
+      title: todo.title,
+      description: todo.description,
+      deadline: todo.deadline,
+    })
+  }
+
+  async function handleUpdate(event: FormEvent<HTMLFormElement>, todoId: number) {
+    event.preventDefault()
+    setSavingId(todoId)
+
+    try {
+      const response = await fetch(`${API_URL}/todos/${todoId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editForm),
+      })
+      await checkResponse(response)
+      const updatedTodo = (await response.json()) as Todo
+      setTodos((currentTodos) =>
+        currentTodos.map((todo) => (todo.id === todoId ? updatedTodo : todo)),
+      )
+      setEditingId(null)
+      setEditForm(emptyForm)
+      showToast(`Task "${updatedTodo.title}" updated successfully!`)
+    } catch (updateError) {
+      showToast(`Could not update todo: ${errorMessage(updateError)}`, 'error')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  function cancelEditing() {
+    setEditingId(null)
+    setEditForm(emptyForm)
+  }
+
   async function handleClose(todoId: number) {
+    if (!window.confirm('Delete this task? This action cannot be undone.')) return
+
     setClosingId(todoId)
 
     try {
@@ -348,13 +394,55 @@ export default function App() {
                           todo.completed ? 'text-slate-500 line-through' : 'text-slate-900'
                         }`}
                       >
-                        {todo.title}
+                        {editingId === todo.id ? (
+                          <input
+                            form={`edit-todo-${todo.id}`}
+                            required
+                            minLength={1}
+                            aria-label={`Edit title for ${todo.title}`}
+                            value={editForm.title}
+                            onChange={(event) =>
+                              setEditForm({ ...editForm, title: event.target.value })
+                            }
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                          />
+                        ) : (
+                          todo.title
+                        )}
                       </th>
                       <td className="whitespace-pre-wrap px-4 py-4 text-sm leading-6 text-slate-600">
-                        {todo.description}
+                        {editingId === todo.id ? (
+                          <textarea
+                            form={`edit-todo-${todo.id}`}
+                            required
+                            aria-label={`Edit description for ${todo.title}`}
+                            value={editForm.description}
+                            onChange={(event) =>
+                              setEditForm({ ...editForm, description: event.target.value })
+                            }
+                            rows={2}
+                            className="w-full min-w-48 resize-y rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                          />
+                        ) : (
+                          todo.description
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-700">
-                        {todo.deadline}
+                        {editingId === todo.id ? (
+                          <input
+                            form={`edit-todo-${todo.id}`}
+                            required
+                            type="date"
+                            aria-label={`Edit deadline for ${todo.title}`}
+                            value={editForm.deadline}
+                            onChange={(event) =>
+                              setEditForm({ ...editForm, deadline: event.target.value })
+                            }
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                          />
+                        ) : (
+                          todo.deadline
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
                         <div>
@@ -370,30 +458,71 @@ export default function App() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 text-right">
+                        {editingId === todo.id && (
+                          <form
+                            id={`edit-todo-${todo.id}`}
+                            onSubmit={(event) => void handleUpdate(event, todo.id)}
+                            className="hidden"
+                          />
+                        )}
                         <div className="flex items-center justify-end gap-2">
-                          {todo.completed ? (
-                            <span className="rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-                              Completed
-                            </span>
+                          {editingId === todo.id ? (
+                            <>
+                              <button
+                                form={`edit-todo-${todo.id}`}
+                                type="submit"
+                                disabled={savingId === todo.id}
+                                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {savingId === todo.id ? 'Saving...' : 'Save'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelEditing}
+                                disabled={savingId === todo.id}
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                              >
+                                Cancel
+                              </button>
+                            </>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => void handleComplete(todo.id)}
-                              disabled={completingId === todo.id || closingId === todo.id}
-                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {completingId === todo.id ? 'Saving...' : 'Complete'}
-                            </button>
+                            <>
+                              {todo.completed ? (
+                                <span className="rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                                  Completed
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleComplete(todo.id)}
+                                  disabled={completingId === todo.id || closingId === todo.id}
+                                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {completingId === todo.id ? 'Saving...' : 'Complete'}
+                                </button>
+                              )}
+                              {!todo.completed && (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditing(todo)}
+                                  disabled={closingId === todo.id || completingId === todo.id}
+                                  aria-label={`Edit ${todo.title}`}
+                                  className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  Edit
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleClose(todo.id)}
+                                disabled={closingId === todo.id || completingId === todo.id}
+                                aria-label={`Delete ${todo.title}`}
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {closingId === todo.id ? 'Deleting...' : 'Delete'}
+                              </button>
+                            </>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => void handleClose(todo.id)}
-                            disabled={closingId === todo.id || completingId === todo.id}
-                            aria-label={`Close ${todo.title}`}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {closingId === todo.id ? 'Closing...' : 'Close'}
-                          </button>
                         </div>
                       </td>
                     </tr>

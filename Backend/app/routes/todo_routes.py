@@ -2,11 +2,13 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.todo_schema import Todo, TodoCreate
 from app.services.todo_service import (
+    CompletedTodoError,
     complete_todo,
     create_todo,
     delete_todo,
     get_completed_todos,
     get_todos,
+    update_todo,
 )
 
 router = APIRouter()
@@ -20,6 +22,20 @@ def add_todo(todo_data: TodoCreate) -> Todo:
 @router.get("", response_model=list[Todo])
 def list_todos() -> list[Todo]:
     return get_todos()
+
+
+@router.put("/{todo_id}", response_model=Todo)
+def edit_todo(todo_id: int, todo_data: TodoCreate) -> Todo:
+    try:
+        todo = update_todo(todo_id, todo_data)
+    except CompletedTodoError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Completed todos cannot be edited",
+        ) from error
+    if todo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Todo not found")
+    return todo
 
 
 @router.get("/completed", response_model=list[Todo])
