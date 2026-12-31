@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -11,3 +11,5 @@ class TodoCreate(BaseModel):
 
 class Todo(TodoCreate):
     id: int
+    completed: bool = False
+    completed_at: datetime | None = None

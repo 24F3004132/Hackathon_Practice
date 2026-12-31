@@ -1,7 +1,12 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.todo_schema import Todo, TodoCreate
-from app.services.todo_service import create_todo, get_todos
+from app.services.todo_service import (
+    complete_todo,
+    create_todo,
+    get_completed_todos,
+    get_todos,
+)
 
 router = APIRouter()
 
@@ -14,3 +19,16 @@ def add_todo(todo_data: TodoCreate) -> Todo:
 @router.get("", response_model=list[Todo])
 def list_todos() -> list[Todo]:
     return get_todos()
+
+
+@router.get("/completed", response_model=list[Todo])
+def list_completed_todos() -> list[Todo]:
+    return get_completed_todos()
+
+
+@router.post("/{todo_id}/complete", response_model=Todo)
+def mark_todo_complete(todo_id: int) -> Todo:
+    todo = complete_todo(todo_id)
+    if todo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Todo not found")
+    return todo
